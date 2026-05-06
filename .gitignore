@@ -1,0 +1,31 @@
+# General
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Flutter
+socialshield_app/.dart_tool/
+socialshield_app/build/
+socialshield_app/.flutter-plugins
+socialshield_app/.flutter-plugins-dependencies
+socialshield_app/.packages
+socialshield_app/.gradle/
+socialshield_app/android/.gradle/
+
+# Backend
+socialshield_backend/.env
+socialshield_backend/venv/
+socialshield_backend/__pycache__/
+socialshield_backend/.pytest_cache/
+socialshield_backend/*.pyc
+socialshield_backend/firebase_service_account.json
+socialshield_backend/serviceAccountKey.json
+socialshield_backend/*service*account*.json
+
+# Secrets
+.env
+*.pem
+*.key
+*service*account*.json
+socialshield_backend/firebase_key.json

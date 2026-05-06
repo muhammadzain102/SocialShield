@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "578857333113",
+    "project_id": "socialshield-a75c3",
+    "storage_bucket": "socialshield-a75c3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:578857333113:android:2d65dcaf8499a6c6f5bfa8",
+        "android_client_info": {
+          "package_name": "com.example.socialshield_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "578857333113-3edftpevqc9rs0r6cmqidhb1a403kffd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.socialshield_app",
+            "certificate_hash": "74e8c821113809441d7c01dd674d4d72704a6dcf"
+          }
+        },
+        {
+          "client_id": "578857333113-doupmvntkgmsmv9tiqen9l8s4rog7s61.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-z1CgT6HRdk8S3ssgyUHrroXwUciVkVc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "578857333113-doupmvntkgmsmv9tiqen9l8s4rog7s61.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
