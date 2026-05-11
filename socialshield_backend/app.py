@@ -863,6 +863,82 @@ def clear_history():
             "message": str(e)
         })
 
+@app.route("/delete-comment-dynamic", methods=["POST"])
+def delete_comment_dynamic():
+    body = request.get_json() or {}
+
+    comment_id = body.get("comment_id")
+    page_access_token = body.get("page_access_token")
+
+    if not comment_id or not page_access_token:
+        return jsonify({
+            "success": False,
+            "message": "comment_id and page_access_token are required"
+        }), 400
+
+    url = f"https://graph.facebook.com/v24.0/{comment_id}"
+
+    params = {
+        "access_token": page_access_token
+    }
+
+    try:
+        response = requests.delete(url, params=params, timeout=20)
+        result = response.json()
+
+        action = "delete_failed"
+
+        if result.get("success") is True:
+            action = "deleted"
+        else:
+            error = result.get("error", {})
+            error_code = error.get("code")
+            error_message = error.get("message", "")
+
+            if error_code == 200:
+                action = "permission_denied"
+            elif "does not exist" in error_message.lower():
+                action = "already_deleted"
+            elif "unsupported delete request" in error_message.lower():
+                action = "delete_not_allowed"
+
+        history_record = {
+            "comment_id": comment_id,
+            "post_id": body.get("post_id"),
+            "post_title": body.get("post_title", "Facebook Post"),
+            "comment_message": body.get("comment_message"),
+            "from_name": body.get("from_name", "Unknown"),
+            "sentiment": body.get("sentiment", "negative"),
+            "confidence": body.get("confidence"),
+            "risk_level": body.get("risk_level", "high"),
+            "action": action,
+            "can_hide": body.get("can_hide"),
+            "is_hidden": True if action in ["deleted", "already_deleted"] else body.get("is_hidden"),
+            "source": "manual_delete",
+            "created_time": body.get("created_time"),
+            "moderated_at": datetime.now(timezone.utc).isoformat(),
+            "facebook_response": result
+        }
+
+        save_moderation_history(history_record)
+
+        return jsonify({
+            "success": result.get("success", False),
+            "action": action,
+            "facebook_response": result
+        }), 200
+
+    except requests.exceptions.Timeout:
+        return jsonify({
+            "success": False,
+            "message": "Facebook API timeout while deleting comment"
+        }), 504
+
+    except Exception as e:
+        return jsonify({
+            "success": False,
+            "message": str(e)
+        }), 500
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
