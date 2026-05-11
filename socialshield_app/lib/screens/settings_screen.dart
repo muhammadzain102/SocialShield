@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/facebook_auth_service.dart';
 import '../utils/app_constants.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
+import '../services/selected_page_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -17,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final AuthService authService = AuthService();
   final ApiService apiService = ApiService();
+  final FacebookAuthService facebookAuthService = FacebookAuthService();
 
   bool isLoading = false;
   String? errorMessage;
@@ -62,6 +65,147 @@ class _SettingsScreenState extends State<SettingsScreen> {
         errorMessage =
             'Backend connection failed. Make sure Flask server is running.';
       });
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> connectFacebookPage() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      final token = await facebookAuthService.loginAndGetToken();
+
+      if (token == null) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Facebook login was cancelled or failed.'),
+          ),
+        );
+
+        return;
+      }
+
+      final pages = await apiService.getFacebookPages(token);
+
+      if (!mounted) return;
+
+      if (pages.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No Facebook Pages found for this account.'),
+          ),
+        );
+
+        return;
+      }
+
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Select Facebook Page',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Choose the page you want to connect with SocialShield.',
+                      style: TextStyle(
+                        color: textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ...pages.map((page) {
+                      final pageMap = page as Map<String, dynamic>;
+                      final pageName =
+                          pageMap['name']?.toString() ?? 'Unnamed Page';
+                      final pageId = pageMap['id']?.toString() ?? 'No ID';
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xffF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: lightBlue,
+                            child: Icon(
+                              Icons.facebook,
+                              color: primaryBlue,
+                            ),
+                          ),
+                          title: Text(
+                            pageName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: textDark,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Page ID: $pageId',
+                            style: const TextStyle(
+                              color: textMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () {
+                            Navigator.pop(context);
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content:
+                                    Text('$pageName connected successfully.'),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -407,6 +551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       height: 54,
       child: OutlinedButton.icon(
         onPressed: () async {
+          await SelectedPageService.clear();
           await authService.logout();
         },
         style: OutlinedButton.styleFrom(
@@ -646,6 +791,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         subtitle: AppConstants.baseUrl,
                       ),
                       _securityNote(),
+                    ],
+                  ),
+                  _sectionCard(
+                    title: 'Facebook Login',
+                    icon: Icons.facebook_outlined,
+                    children: [
+                      infoTile(
+                        icon: Icons.facebook,
+                        title: 'Connect Facebook Page',
+                        subtitle:
+                            'Login with Facebook and select a page for moderation.',
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: textMuted,
+                        ),
+                        onTap: isLoading ? null : connectFacebookPage,
+                      ),
                     ],
                   ),
                   _primaryButton(

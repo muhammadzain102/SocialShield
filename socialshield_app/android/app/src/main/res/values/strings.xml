@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">SocialShield</string>
-    <string name="facebook_app_id">1533271425183501</string>
-    <string name="fb_login_protocol_scheme">fb1533271425183501</string>
-    <string name="facebook_client_token">5e9fba5a16d3d2c021f4145c1a339f0a</string>
+    <string name="facebook_app_id">1014943710983868</string>
+    <string name="fb_login_protocol_scheme">fb1014943710983868</string>
+    <string name="facebook_client_token">ea9c5f22a9ebb7bcc2b05ada8087e312</string>
 </resources>

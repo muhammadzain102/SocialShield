@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/comment_model.dart';
 import '../services/api_service.dart';
+import '../services/selected_page_service.dart';
+import 'facebook_connect_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -38,7 +40,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    loadDashboardData();
+    initializeDashboard();
+  }
+
+  Future<void> initializeDashboard() async {
+    await SelectedPageService.loadSelectedPage();
+
+    if (!mounted) return;
+
+    if (SelectedPageService.hasSelectedPage) {
+      await loadDashboardData();
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> loadDashboardData() async {
@@ -68,6 +82,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         setState(() {
           isLoading = false;
         });
+      }
+    }
+  }
+
+  Future<void> openFacebookConnect() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const FacebookConnectScreen(),
+      ),
+    );
+
+    if (result == true) {
+      await loadDashboardData();
+    } else {
+      if (mounted) {
+        setState(() {});
       }
     }
   }
@@ -120,6 +151,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Image.asset(
         'assets/images/app_icon.png',
         fit: BoxFit.contain,
+      ),
+    );
+  }
+
+  Widget _connectButton() {
+    final connected = SelectedPageService.hasSelectedPage;
+    final pageName = SelectedPageService.pageName ?? 'No page connected';
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: primaryBlue.withOpacity(0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: connected ? successGreen.withOpacity(0.12) : lightBlue,
+            child: Icon(
+              Icons.facebook,
+              color: connected ? successGreen : primaryBlue,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  connected ? 'Connected Page' : 'Connect Your Page',
+                  style: const TextStyle(
+                    color: textDark,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14.5,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  connected ? pageName : 'Login with Facebook and select a page',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: textMuted,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          ElevatedButton(
+            onPressed: isLoading ? null : openFacebookConnect,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryBlue,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(
+              connected ? 'Change' : 'Connect',
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -348,9 +455,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _analyticsOverview() {
+    final selectedName = SelectedPageService.pageName;
+
     return _sectionCard(
       title: 'Analytics Overview',
-      subtitle: 'Live comment sentiment breakdown',
+      subtitle: selectedName == null
+          ? 'Live comment sentiment breakdown'
+          : 'Showing comments from $selectedName',
       icon: Icons.analytics_outlined,
       children: [
         _twoColumnGrid([
@@ -559,6 +670,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: Column(
         children: [
           _header(),
+          _connectButton(),
           Expanded(
             child: RefreshIndicator(
               color: primaryBlue,

@@ -35,6 +35,7 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
   static const Color successGreen = Color(0xff10B981);
   static const Color warningAmber = Color(0xffF59E0B);
   static const Color dangerRed = Color(0xffEF4444);
+  static const Color deleteRed = Color(0xffDC2626);
 
   bool get canManuallyHide {
     return widget.comment.sentiment == 'negative' &&
@@ -127,6 +128,109 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
     }
   }
 
+  Future<void> confirmDeleteComment() async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      barrierDismissible: !isLoading,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: const Text(
+            'Delete Comment?',
+            style: TextStyle(
+              color: textDark,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          content: const Text(
+            'This will permanently delete the comment from the selected Facebook Page. This action will also be saved in moderation history.',
+            style: TextStyle(
+              color: textMuted,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.pop(context, true),
+              icon: const Icon(Icons.delete_forever_outlined, size: 18),
+              label: const Text(
+                'Delete',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: deleteRed,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete == true) {
+      await deleteComment();
+    }
+  }
+
+  Future<void> deleteComment() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+      successMessage = null;
+    });
+
+    try {
+      final result = await apiService.deleteComment(widget.comment);
+
+      if (!mounted) return;
+
+      final action = result['action']?.toString() ?? 'delete_requested';
+
+      setState(() {
+        successMessage = 'Delete request completed: $action';
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(successMessage!),
+          backgroundColor: deleteRed,
+        ),
+      );
+
+      await Future.delayed(const Duration(milliseconds: 700));
+
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
   Widget _header() {
     return Container(
       width: double.infinity,
@@ -171,7 +275,7 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
                   ),
                   SizedBox(height: 3),
                   Text(
-                    'Review moderation information',
+                    'Review, hide, or delete comment',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -367,7 +471,7 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
     required bool isError,
   }) {
     final bgColor = isError ? Colors.red.shade50 : Colors.green.shade50;
-    final borderColor = isError ? Colors.red.shade100 : Colors.green.shade100;
+    final boxBorderColor = isError ? Colors.red.shade100 : Colors.green.shade100;
     final textColor = isError ? dangerRed : successGreen;
 
     return Container(
@@ -377,7 +481,7 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: boxBorderColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,6 +541,41 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
     );
   }
 
+  Widget _deleteButton() {
+    return SizedBox(
+      height: 54,
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: isLoading ? null : confirmDeleteComment,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: deleteRed,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: deleteRed.withOpacity(0.45),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        icon: isLoading
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : const Icon(Icons.delete_forever_outlined),
+        label: Text(
+          isLoading ? 'Deleting Comment...' : 'Delete Comment',
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _infoBox() {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -454,7 +593,7 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Manual hide is available only for negative comments that Facebook allows this app to hide.',
+              'Hide is available only for negative comments Facebook allows this app to hide. Delete is available for connected pages where the account has moderation access.',
               style: TextStyle(
                 color: darkBlue,
                 fontWeight: FontWeight.w800,
@@ -465,6 +604,44 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _dangerZone() {
+    return sectionCard(
+      title: 'Danger Zone',
+      icon: Icons.delete_forever_outlined,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.red.shade50,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.red.shade100),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, color: deleteRed),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Deleting a comment is permanent on Facebook. A delete record will be saved in the History page.',
+                  style: TextStyle(
+                    color: deleteRed,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _deleteButton(),
+      ],
     );
   }
 
@@ -577,7 +754,14 @@ class _CommentDetailScreenState extends State<CommentDetailScreen> {
                     ),
                   ],
                 ),
-                if (canManuallyHide) _manualHideButton() else _infoBox(),
+                sectionCard(
+                  title: 'Moderation Actions',
+                  icon: Icons.admin_panel_settings_outlined,
+                  children: [
+                    if (canManuallyHide) _manualHideButton() else _infoBox(),
+                  ],
+                ),
+                _dangerZone(),
               ],
             ),
           ),

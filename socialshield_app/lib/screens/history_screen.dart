@@ -36,6 +36,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   static const Color dangerRed = Color(0xffEF4444);
   static const Color neutralSlate = Color(0xff64748B);
   static const Color purple = Color(0xff7C3AED);
+  static const Color deleteRed = Color(0xffDC2626);
 
   @override
   void initState() {
@@ -72,6 +73,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  bool get isDeleteFilter {
+    return selectedAction == 'deleted' ||
+        selectedAction == 'delete_failed' ||
+        selectedAction == 'already_deleted' ||
+        selectedAction == 'delete_not_allowed';
+  }
+
   List<HistoryModel> get filteredHistory {
     final searchText = searchController.text.toLowerCase();
 
@@ -85,10 +93,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final matchesAction =
           selectedAction == 'all' || item.action == selectedAction;
 
-      final matchesRisk = selectedRisk == 'all' || item.riskLevel == selectedRisk;
+      final matchesRisk =
+          selectedRisk == 'all' || item.riskLevel == selectedRisk;
 
       return matchesSearch && matchesAction && matchesRisk;
     }).toList();
+  }
+
+  int get deletedCount {
+    return history.where((item) => item.action == 'deleted').length;
+  }
+
+  int get deleteFailedCount {
+    return history
+        .where((item) =>
+            item.action == 'delete_failed' ||
+            item.action == 'delete_not_allowed')
+        .length;
+  }
+
+  int get hiddenCount {
+    return history.where((item) => item.action == 'hidden').length;
   }
 
   Color sentimentColor(String sentiment) {
@@ -112,7 +137,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (action == 'hide_failed') return dangerRed;
     if (action == 'already_processed') return primaryBlue;
     if (action == 'no_action') return warningAmber;
+
+    if (action == 'deleted') return deleteRed;
+    if (action == 'delete_failed') return dangerRed;
+    if (action == 'already_deleted') return purple;
+    if (action == 'delete_not_allowed') return dangerRed;
+
     return warningAmber;
+  }
+
+  IconData actionIcon(String action) {
+    if (action == 'hidden') return Icons.visibility_off_outlined;
+    if (action == 'already_hidden') return Icons.check_circle_outline;
+    if (action == 'cannot_hide') return Icons.block_outlined;
+    if (action == 'permission_denied') return Icons.lock_outline;
+    if (action == 'already_marked_spam') return Icons.report_gmailerrorred;
+    if (action == 'hide_failed') return Icons.error_outline;
+    if (action == 'already_processed') return Icons.done_all_outlined;
+    if (action == 'no_action') return Icons.hourglass_empty_rounded;
+
+    if (action == 'deleted') return Icons.delete_forever_outlined;
+    if (action == 'delete_failed') return Icons.delete_outline;
+    if (action == 'already_deleted') return Icons.delete_sweep_outlined;
+    if (action == 'delete_not_allowed') return Icons.no_accounts_outlined;
+
+    return Icons.history_outlined;
   }
 
   String actionLabel(String action) {
@@ -133,9 +182,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
         return 'Hide Failed';
       case 'no_action':
         return 'No Action';
+
+      case 'deleted':
+        return 'Deleted';
+      case 'delete_failed':
+        return 'Delete Failed';
+      case 'already_deleted':
+        return 'Already Deleted';
+      case 'delete_not_allowed':
+        return 'Delete Not Allowed';
+
       default:
         return action;
     }
+  }
+
+  String sourceLabel(String source) {
+    if (source == 'manual_delete') return 'Manual Delete';
+    if (source == 'manual_hide') return 'Manual Hide';
+    if (source == 'auto_moderation') return 'Auto Moderation';
+    if (source == 'facebook_login_manual_hide') return 'Facebook Login Hide';
+    if (source == 'facebook_login_auto_moderation') {
+      return 'Facebook Login Auto Moderation';
+    }
+
+    return source.isEmpty ? 'Not available' : source;
   }
 
   String formatDate(String value) {
@@ -218,7 +289,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   SizedBox(height: 3),
                   Text(
-                    'Moderation action records',
+                    'Hide, delete, and moderation records',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -395,6 +466,48 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  Widget _summaryTile({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: color.withOpacity(0.16)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: TextStyle(
+                color: color,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _summaryStrip(int visibleCount) {
     return Container(
       width: double.infinity,
@@ -404,29 +517,90 @@ class _HistoryScreenState extends State<HistoryScreen> {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: primaryBlue.withOpacity(0.12)),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Container(
-            height: 38,
-            width: 38,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.history_outlined,
-              color: primaryBlue,
-              size: 20,
-            ),
+          Row(
+            children: [
+              Container(
+                height: 38,
+                width: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.history_outlined,
+                  color: primaryBlue,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  '$visibleCount of ${history.length} records visible',
+                  style: const TextStyle(
+                    color: darkBlue,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 11),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              _summaryTile(
+                label: 'Hidden',
+                value: hiddenCount.toString(),
+                icon: Icons.visibility_off_outlined,
+                color: successGreen,
+              ),
+              const SizedBox(width: 10),
+              _summaryTile(
+                label: 'Deleted',
+                value: deletedCount.toString(),
+                icon: Icons.delete_forever_outlined,
+                color: deleteRed,
+              ),
+              const SizedBox(width: 10),
+              _summaryTile(
+                label: 'Delete Failed',
+                value: deleteFailedCount.toString(),
+                icon: Icons.error_outline,
+                color: dangerRed,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _deleteSectionHeader() {
+    if (!isDeleteFilter) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.red.shade100),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.delete_forever_outlined, color: deleteRed),
+          SizedBox(width: 10),
           Expanded(
             child: Text(
-              '$visibleCount of ${history.length} records visible',
-              style: const TextStyle(
-                color: darkBlue,
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
+              'Delete history shows comments permanently removed from Facebook, plus failed delete attempts with their action status.',
+              style: TextStyle(
+                color: deleteRed,
+                fontWeight: FontWeight.w800,
+                height: 1.35,
               ),
             ),
           ),
@@ -436,16 +610,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget historyCard(HistoryModel item) {
+    final isDeleteAction = item.action == 'deleted' ||
+        item.action == 'delete_failed' ||
+        item.action == 'already_deleted' ||
+        item.action == 'delete_not_allowed';
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Container(
         decoration: BoxDecoration(
           color: cardColor,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: borderColor),
+          border: Border.all(
+            color: isDeleteAction
+                ? deleteRed.withOpacity(0.22)
+                : borderColor,
+          ),
           boxShadow: [
             BoxShadow(
-              color: primaryBlue.withOpacity(0.045),
+              color: (isDeleteAction ? deleteRed : primaryBlue).withOpacity(0.045),
               blurRadius: 18,
               offset: const Offset(0, 9),
             ),
@@ -456,6 +639,37 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (isDeleteAction) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: deleteRed.withOpacity(0.07),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: deleteRed.withOpacity(0.14)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.delete_forever_outlined,
+                        color: deleteRed,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          actionLabel(item.action),
+                          style: const TextStyle(
+                            color: deleteRed,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -467,15 +681,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(
-                      item.action == 'hidden'
-                          ? Icons.visibility_off_outlined
-                          : item.action == 'already_hidden'
-                              ? Icons.check_circle_outline
-                              : item.action == 'cannot_hide' ||
-                                      item.action == 'permission_denied' ||
-                                      item.action == 'hide_failed'
-                                  ? Icons.block_outlined
-                                  : Icons.history_outlined,
+                      actionIcon(item.action),
                       color: actionColor(item.action),
                     ),
                   ),
@@ -568,6 +774,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 value: formatDate(item.moderatedAt),
               ),
               const SizedBox(height: 10),
+              _smallInfo(
+                icon: Icons.source_outlined,
+                label: 'Source',
+                value: sourceLabel(item.source),
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -580,9 +792,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _smallInfo(
-                      icon: Icons.check_circle_outline,
-                      label: 'Hidden',
-                      value: item.isHidden == true ? 'Yes' : 'No',
+                      icon: isDeleteAction
+                          ? Icons.delete_forever_outlined
+                          : Icons.check_circle_outline,
+                      label: isDeleteAction ? 'Deleted' : 'Hidden',
+                      value: isDeleteAction
+                          ? (item.action == 'deleted' ||
+                                  item.action == 'already_deleted'
+                              ? 'Yes'
+                              : 'No')
+                          : (item.isHidden == true ? 'Yes' : 'No'),
                     ),
                   ),
                 ],
@@ -749,10 +968,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     chips: [
                       actionFilterChip('all', 'All'),
                       actionFilterChip('hidden', 'Hidden'),
-                      actionFilterChip('already_hidden', 'Already Hidden'),
+                      actionFilterChip('deleted', 'Deleted'),
+                      actionFilterChip('delete_failed', 'Delete Failed'),
+                      actionFilterChip('already_deleted', 'Already Deleted'),
                       actionFilterChip('cannot_hide', 'Cannot Hide'),
                       actionFilterChip('permission_denied', 'Permission Denied'),
-                      actionFilterChip('hide_failed', 'Failed'),
+                      actionFilterChip('hide_failed', 'Hide Failed'),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -766,6 +987,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
+                  _deleteSectionHeader(),
                   if (isLoading)
                     _loadingBox()
                   else if (errorMessage != null)
